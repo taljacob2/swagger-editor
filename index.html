@@ -45,10 +45,42 @@
 </head>
 
 <body>
+  <!-- GitLab PRIVATE-TOKEN input -->
+  <div style="padding: 10px; background: #f7f7f7; border-bottom: 1px solid #ddd;">
+    <label for="gitlab-token"><strong>GitLab PRIVATE-TOKEN:</strong></label>
+    <input id="gitlab-token" type="password" placeholder="Enter GitLab Token..." style="width: 300px;" />
+  </div>
   <!-- Google Tag Manager (noscript) -->
   <div id="swagger-editor"></div>
   <script src="./dist/swagger-editor-bundle.js"> </script>
   <script src="./dist/swagger-editor-standalone-preset.js"> </script>
+  <script>
+    window.GITLAB_BASE_URL = window.GITLAB_BASE_URL || "https://gitlab.com";
+    // Custom plugin to inject PRIVATE-TOKEN into all GitLab API requests
+    const GitLabAuthPlugin = function(system) {
+      return {
+        components: {
+          fetch: function oriFetchWrapper(originalFetch, system) {
+            return async function(url, options = {}) {
+              const token = document.getElementById('gitlab-token')?.value?.trim();
+              const gitlabBaseUrl = window.GITLAB_BASE_URL || "https://gitlab.com";
+
+              // Normalize: remove trailing slash
+              const base = gitlabBaseUrl.replace(/\/$/, "");
+
+              // Check if the request URL is targeting GitLab
+              if (token && url.startsWith(`${base}/api/`)) {
+                options.headers = options.headers || {};
+                options.headers["PRIVATE-TOKEN"] = token;
+              }
+
+              return originalFetch(url, options);
+            };
+          }
+        }
+      };
+    };
+  </script>  
   <script>
   window.onload = function() {
     // Build a system
@@ -56,7 +88,8 @@
       dom_id: '#swagger-editor',
       layout: 'StandaloneLayout',
       presets: [
-        SwaggerEditorStandalonePreset
+        SwaggerEditorStandalonePreset,
+        GitLabAuthPlugin,
       ],
       queryConfigEnabled: false,
     })
